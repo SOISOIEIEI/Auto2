@@ -1,0 +1,9 @@
+{
+  "version": "1.2.0",
+  "files": {
+    "soisoi_app.py": "56df8b4eede56dc59ba965d38373ac2dfaaa733638c7b5ccdf76041b45425ede",
+    "soisoi_cloud.py": "325e61680520b9a3c1884b78eb6b60f02d2e776d043f370798beb9472218362c",
+    "fish_bot.py": "48dafba6a514b1cdcf1280d1db6b718c12cddcadd65dd931518d54572503ca54",
+    "herb_helper.py": "66a357f27bb5b5e3272c391f4cd5aeac81e5f68717287e5a3d41cd973bba7f83"
+  }
+}
