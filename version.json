@@ -1,14 +1,28 @@
 {
-  "version": "1.6.1",
+  "version": "1.6.2",
   "files": {
-    "soisoi_app.py": "74783f283f202c1632ce59da270e43b6dbc265693f8a4ded67fd2a530bf9849d",
+    "soisoi_app.py": "a307151f5a9e4070c563335a39ede5d99b6f79138e9a6f2b882cd98169ac4455",
     "soisoi_cloud.py": "7cb186d08d6801b4c5b8a2ee34e6c59485147952e789da7870421bace7e463ac",
     "fish_bot.py": "48dafba6a514b1cdcf1280d1db6b718c12cddcadd65dd931518d54572503ca54",
     "herb_helper.py": "66a357f27bb5b5e3272c391f4cd5aeac81e5f68717287e5a3d41cd973bba7f83",
-    "goblin_bot.py": "15f77552b61b121d86dfdbee4fa5a66f0362fa9a7f8638ae4d152cc29a4382a4",
-    "mandrake_bot.py": "ff5c8833783c4451cecf26dd9116eb06744b5dc839cf9aaeb1969357c48ce64f"
+    "goblin_bot.py": "e30628027610845683370cbe1d2f9dff514d97a5c4840d03513f09cdb677196c",
+    "mandrake_bot.py": "ceb351e349ccd7075d8c676349078564aaafcebfc3cf1b33a976646d9191cb89",
+    "mushroom_bot.py": "76e9d495e21f2bf6ca7134b33422b8503e99f9aa27db91c5d0f05e2da7af3329",
+    "knot_bot.py": "fd13656ce8619916da3d35bbdf614250ed87845cb53bbbc71f6b122c9c2f6fe2"
   },
   "changelog": [
+    {
+      "version": "1.6.2",
+      "items": [
+        "\u0e40\u0e1e\u0e34\u0e48\u0e21\u0e40\u0e2b\u0e47\u0e14\u0e40\u0e23\u0e37\u0e2d\u0e07\u0e41\u0e2a\u0e07 (W A S D Q E)",
+        "\u0e40\u0e1e\u0e34\u0e48\u0e21\u0e2b\u0e0d\u0e49\u0e32\u0e19\u0e47\u0e2d\u0e15\u0e01\u0e23\u0e32\u0e2a (\u0e40\u0e25\u0e02 1-4)",
+        "\u0e04\u0e27\u0e32\u0e21\u0e40\u0e23\u0e47\u0e27\u0e40\u0e2b\u0e47\u0e14/\u0e40\u0e14\u0e23\u0e01/\u0e19\u0e47\u0e2d\u0e15\u0e01\u0e23\u0e32\u0e2a 0.30",
+        "\u0e01\u0e47\u0e2d\u0e1a\u0e25\u0e34\u0e19: \u0e25\u0e47\u0e2d\u0e04\u0e41\u0e25\u0e49\u0e27\u0e04\u0e25\u0e34\u0e01\u0e0b\u0e49\u0e32\u0e22\u0e2d\u0e22\u0e48\u0e32\u0e07\u0e40\u0e14\u0e35\u0e22\u0e27",
+        "\u0e01\u0e47\u0e2d\u0e1a\u0e25\u0e34\u0e19: \u0e2b\u0e21\u0e38\u0e19\u0e2b\u0e32\u0e15\u0e2d\u0e19\u0e21\u0e35\u0e21\u0e2d\u0e19\u0e40\u0e17\u0e48\u0e32\u0e19\u0e31\u0e49\u0e19",
+        "\u0e01\u0e47\u0e2d\u0e1a\u0e25\u0e34\u0e19: F4 \u0e22\u0e37\u0e19\u0e0a\u0e34\u0e25, \u0e27\u0e07\u0e40\u0e2b\u0e25\u0e37\u0e2d\u0e07\u0e01\u0e14 Q",
+        "\u0e2b\u0e19\u0e49\u0e32\u0e15\u0e48\u0e32\u0e07\u0e43\u0e2b\u0e0d\u0e48\u0e02\u0e36\u0e49\u0e19 + \u0e42\u0e25\u0e42\u0e01\u0e49\u0e43\u0e2b\u0e21\u0e48"
+      ]
+    },
     {
       "version": "1.6.1",
       "items": [
