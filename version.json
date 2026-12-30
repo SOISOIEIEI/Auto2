@@ -1,8 +1,8 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "files": {
-    "soisoi_app.py": "10dbbca0b8b985b0f16518aa5fa29497360e7a1544055cd7f307cb4de889e28c",
-    "soisoi_cloud.py": "9ba34414924aa151193dfe50b1a43bdb7ba27d71034b04bcc57bbdecab7b3f9d",
+    "soisoi_app.py": "6c69304d209de8684bb4850c51ab1151a0946352b04f5ae2494c0b02bb475bbf",
+    "soisoi_cloud.py": "7cb186d08d6801b4c5b8a2ee34e6c59485147952e789da7870421bace7e463ac",
     "fish_bot.py": "48dafba6a514b1cdcf1280d1db6b718c12cddcadd65dd931518d54572503ca54",
     "herb_helper.py": "66a357f27bb5b5e3272c391f4cd5aeac81e5f68717287e5a3d41cd973bba7f83",
     "goblin_bot.py": "4b4a45047c3eb9bc17a304cf55a311930c27b26f2bd13bb990ee1da8f0345d53"

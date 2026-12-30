@@ -127,3 +127,23 @@ def post_key(hwnd):
     u.PostMessageW(hwnd, 0x0100, 0x46, down)
     time.sleep(0.05)
     u.PostMessageW(hwnd, 0x0101, 0x46, down | 0xC0000000)
+
+
+def focus(hwnd):
+    """ดึงหน้าต่างขึ้นมาข้างหน้า คืน True ถ้าสำเร็จ"""
+    u, k = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+    p = ctypes.c_void_p
+    u.GetForegroundWindow.restype = p
+    u.SetForegroundWindow.argtypes = [p]
+    u.GetWindowThreadProcessId.argtypes = [p, p]
+    mine = k.GetCurrentThreadId()
+    other = u.GetWindowThreadProcessId(u.GetForegroundWindow(), None)
+    u.AttachThreadInput(mine, other, True)
+    u.SetForegroundWindow(hwnd)
+    if u.GetForegroundWindow() != hwnd:      # Windows ไม่ยอมสลับ: แตะ Alt แล้วลองอีกครั้ง
+        u.keybd_event(0x12, 0, 0, 0)
+        u.keybd_event(0x12, 0, 2, 0)
+        u.SetForegroundWindow(hwnd)
+    u.AttachThreadInput(mine, other, False)
+    time.sleep(0.15)
+    return u.GetForegroundWindow() == hwnd
