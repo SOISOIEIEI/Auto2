@@ -1,10 +1,11 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "files": {
-    "soisoi_app.py": "6c69304d209de8684bb4850c51ab1151a0946352b04f5ae2494c0b02bb475bbf",
+    "soisoi_app.py": "b18dcae13cbca58b2b126f5cfd605a050c963b693a6adabde6725e249524f59b",
     "soisoi_cloud.py": "7cb186d08d6801b4c5b8a2ee34e6c59485147952e789da7870421bace7e463ac",
     "fish_bot.py": "48dafba6a514b1cdcf1280d1db6b718c12cddcadd65dd931518d54572503ca54",
     "herb_helper.py": "66a357f27bb5b5e3272c391f4cd5aeac81e5f68717287e5a3d41cd973bba7f83",
-    "goblin_bot.py": "4b4a45047c3eb9bc17a304cf55a311930c27b26f2bd13bb990ee1da8f0345d53"
+    "goblin_bot.py": "15f77552b61b121d86dfdbee4fa5a66f0362fa9a7f8638ae4d152cc29a4382a4",
+    "mandrake_bot.py": "ff5c8833783c4451cecf26dd9116eb06744b5dc839cf9aaeb1969357c48ce64f"
   }
 }
