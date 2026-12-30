@@ -8,10 +8,12 @@ import numpy as np
 
 import herb_helper as hh
 
-MINUTES = 10.0                                  # หยุดเองเมื่อครบเวลา
 CAST_EVERY = 0.8
 CASTS = (None, 0x02, None, 0x03, None, 0x04)    # None = คลิกซ้าย, อื่น ๆ = ปุ่ม 1 2 3
 F4 = 0x3E
+LOCK = 0x3A                                     # Caps Lock = ล็อคเป้า
+LOOK = 250                                      # ระยะส่ายกล้องหาเป้า (หน่วยเมาส์)
+SWEEP = (1, -1, -1, 1)                          # ขวา กลาง ซ้าย กลาง
 
 
 def _load(text):
@@ -44,16 +46,16 @@ class GoblinBot:
         self.reset()
 
     def reset(self):
-        self.started = self.pose = self.missing = None
+        self.pose = self.missing = None
+        self.seen = self.next_look = 0.0
+        self.looks = 0
         self.wait = self.next_cast = 0.0
         self.fails = self.turn = 0
 
     def step(self, screen, user32, x, y, w, h):
         """ทำงานหนึ่งรอบ คืน (ชนิด, ข้อความ) หรือ None"""
         now, s = time.monotonic(), h / 1080
-        self.started = self.started or now
-        if now - self.started > MINUTES * 60:
-            return "goblin_stop", "ครบเวลาแล้ว หยุดตีก็อบลิน"
+        ctypes.windll.kernel32.SetThreadExecutionState(3)   # กันจอดับตอน AFK
 
         def grab(left, top, width, height):
             shot = np.asarray(screen.grab({"left": round(left), "top": round(y + top * s),
@@ -108,12 +110,29 @@ class GoblinBot:
             if now - self.missing < 2.0:
                 return None
             if self.fails >= 3:
-                return "goblin_stop", "ตั้งท่าไม่สำเร็จ: เปิด F4 ให้เห็นปุ่มยืนชิลก่อน"
+                self.fails, self.missing = 0, now + 28          # พักแล้วลองใหม่
+                return "log", "ตั้งท่าไม่สำเร็จ จะลองใหม่ใน 30 วินาที"
             self.pose, self.wait = set_pose(), now
             return "log", "กำลังตั้งท่ายืนชิล"
         self.missing, self.fails = None, 0
 
-        if now >= self.next_cast and goblin_alive(grab(mid - 146 * s, 58, 322, 6)):
+        if not goblin_alive(grab(mid - 146 * s, 58, 322, 6)):
+            self.seen = self.seen or now
+            if now - self.seen > 4.0 and now >= self.next_look:    # ส่ายกล้องหาตัวใหม่
+                move = SWEEP[self.looks % len(SWEEP)] * LOOK
+                for _ in range(10):
+                    event = hh.INPUT(0, hh.INPUTUNION(mi=hh.MOUSEINPUT(move // 10, 0, 0, 0x0001, 0, 0)))
+                    user32.SendInput(1, ctypes.byref(event), ctypes.sizeof(hh.INPUT))
+                    time.sleep(0.02)
+                self.looks += 1
+                self.next_look = now + 1.5
+            return None
+        new_target = self.seen and now - self.seen > 3.0      # หายไปนาน = ตัวใหม่
+        self.seen = 0.0
+        if new_target:
+            hh.press(user32, LOCK)
+            return "log", "ล็อคก็อบลินตัวใหม่"
+        if now >= self.next_cast:
             key = CASTS[self.turn % len(CASTS)]
             if key is None:
                 click()

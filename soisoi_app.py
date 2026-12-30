@@ -708,8 +708,8 @@ class App:
 
         self._make_card(
             main, "goblin", "ตีก็อบลินอัตโนมัติ", "กด F4 ยืนชิล แล้วร่ายคาถาเมื่อมีก็อบลิน",
-            "หยุดเองใน", gob, "MINUTES", 1, 30, 1,
-            lambda v: f"{v:.0f} นาที",
+            "ร่ายคาถาทุก", gob, "CAST_EVERY", 0.4, 2.0, 0.1,
+            lambda v: f"{v:.1f} วิ",
         )
 
         # ---------- 3. Status & Activity Log Card ----------
