@@ -1,11 +1,34 @@
 {
-  "version": "1.6.0",
+  "version": "1.6.1",
   "files": {
-    "soisoi_app.py": "b18dcae13cbca58b2b126f5cfd605a050c963b693a6adabde6725e249524f59b",
+    "soisoi_app.py": "74783f283f202c1632ce59da270e43b6dbc265693f8a4ded67fd2a530bf9849d",
     "soisoi_cloud.py": "7cb186d08d6801b4c5b8a2ee34e6c59485147952e789da7870421bace7e463ac",
     "fish_bot.py": "48dafba6a514b1cdcf1280d1db6b718c12cddcadd65dd931518d54572503ca54",
     "herb_helper.py": "66a357f27bb5b5e3272c391f4cd5aeac81e5f68717287e5a3d41cd973bba7f83",
     "goblin_bot.py": "15f77552b61b121d86dfdbee4fa5a66f0362fa9a7f8638ae4d152cc29a4382a4",
     "mandrake_bot.py": "ff5c8833783c4451cecf26dd9116eb06744b5dc839cf9aaeb1969357c48ce64f"
-  }
+  },
+  "changelog": [
+    {
+      "version": "1.6.1",
+      "items": [
+        "\u0e41\u0e22\u0e01\u0e41\u0e17\u0e47\u0e1a\u0e15\u0e32\u0e21\u0e1b\u0e23\u0e30\u0e40\u0e20\u0e17\u0e1f\u0e32\u0e23\u0e4c\u0e21",
+        "\u0e2b\u0e19\u0e49\u0e32\u0e15\u0e48\u0e32\u0e07\u0e40\u0e25\u0e47\u0e01\u0e01\u0e30\u0e17\u0e31\u0e14\u0e23\u0e31\u0e14\u0e02\u0e36\u0e49\u0e19",
+        "\u0e25\u0e39\u0e01\u0e44\u0e1f\u0e40\u0e27\u0e17\u0e15\u0e2d\u0e19\u0e2a\u0e25\u0e31\u0e1a\u0e41\u0e17\u0e47\u0e1a",
+        "\u0e23\u0e48\u0e32\u0e22\u0e04\u0e32\u0e16\u0e32\u0e15\u0e2d\u0e19\u0e40\u0e1b\u0e34\u0e14/\u0e1b\u0e34\u0e14\u0e1a\u0e2d\u0e17",
+        "\u0e1b\u0e23\u0e30\u0e01\u0e32\u0e22\u0e44\u0e21\u0e49\u0e01\u0e32\u0e22\u0e2a\u0e34\u0e17\u0e18\u0e34\u0e4c\u0e15\u0e32\u0e21\u0e40\u0e21\u0e32\u0e2a\u0e4c",
+        "\u0e17\u0e49\u0e2d\u0e07\u0e1f\u0e49\u0e32\u0e14\u0e32\u0e27\u0e41\u0e25\u0e30\u0e40\u0e17\u0e35\u0e22\u0e19\u0e25\u0e2d\u0e22",
+        "\u0e2b\u0e19\u0e49\u0e32\u0e2d\u0e31\u0e1b\u0e40\u0e14\u0e15\u0e41\u0e1a\u0e1a\u0e21\u0e49\u0e27\u0e19\u0e01\u0e23\u0e30\u0e14\u0e32\u0e29",
+        "\u0e40\u0e2d\u0e1f\u0e40\u0e1f\u0e01\u0e15\u0e4c\u0e1e\u0e31\u0e01\u0e40\u0e2d\u0e07\u0e15\u0e2d\u0e19\u0e1a\u0e2d\u0e17\u0e40\u0e25\u0e48\u0e19\u0e40\u0e01\u0e21"
+      ]
+    },
+    {
+      "version": "1.6.0",
+      "items": [
+        "\u0e01\u0e47\u0e2d\u0e1a\u0e25\u0e34\u0e19: \u0e2b\u0e32\u0e08\u0e32\u0e01\u0e08\u0e38\u0e14\u0e41\u0e14\u0e07 \u0e2b\u0e21\u0e38\u0e19 360\u00b0",
+        "\u0e01\u0e47\u0e2d\u0e1a\u0e25\u0e34\u0e19: \u0e01\u0e14 Q \u0e40\u0e21\u0e37\u0e48\u0e2d\u0e21\u0e35\u0e27\u0e07\u0e40\u0e15\u0e37\u0e2d\u0e19",
+        "\u0e40\u0e1e\u0e34\u0e48\u0e21\u0e40\u0e01\u0e47\u0e1a\u0e23\u0e32\u0e01\u0e41\u0e21\u0e19\u0e40\u0e14\u0e23\u0e01"
+      ]
+    }
+  ]
 }
