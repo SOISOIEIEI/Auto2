@@ -37,14 +37,23 @@ def _count_dots(bgr):
     return sum(1 for _, _, w, h, area in stats[1:] if 3 <= w <= 14 and 3 <= h <= 14 and area >= 0.55 * w * h)
 
 
+def _has_frame(box):
+    """มีเส้นกรอบบนและล่างไหม: เกมใช้กรอบสีขาวอมเทา หรือสีทอง"""
+    hsv = cv2.cvtColor(box, cv2.COLOR_BGR2HSV)
+    edge = np.concatenate([hsv[:6].reshape(-1, 3), hsv[-6:].reshape(-1, 3)])
+    gold = (edge[:, 0] > 12) & (edge[:, 0] < 38) & (edge[:, 1] > 70) & (edge[:, 2] > 110)
+    if gold.mean() >= 0.12:
+        return True
+    value = hsv[..., 2].astype(np.int16)                  # สีอื่น: เส้นต้องสว่างกว่าพื้นในกล่องชัด ๆ
+    floor = np.median(value[12:-12, 12:-12]) + 60
+    return min((value[:6] > floor).mean(), (value[-6:] > floor).mean()) >= 0.08
+
+
 def read_number(img):
     """img = กลางหน้าต่าง (สเกล 1080p, 120x132 เริ่มที่ x=กลางจอ-60, y=528)
     คืน (เลข, จำนวนจุดที่สว่างแล้ว) ถ้าไม่เจอคืน None"""
     bgr = img[..., :3]
-    box = cv2.cvtColor(bgr[5:102, 6:104], cv2.COLOR_BGR2HSV)       # กรอบทองรอบตัวเลข
-    edge = np.concatenate([box[:6].reshape(-1, 3), box[-6:].reshape(-1, 3)])
-    gold = (edge[:, 0] > 12) & (edge[:, 0] < 38) & (edge[:, 1] > 70) & (edge[:, 2] > 110)
-    if gold.mean() < 0.12:
+    if not _has_frame(bgr[5:102, 6:104]):
         return None
     best, score = None, 0.75
     for glyph in _glyphs(bgr):
@@ -71,7 +80,7 @@ def _frame(size):
 
 def find_number(img):
     """img = ภาพกลางจอ (กว้าง 0.8 และสูง 0.7 ของความสูงจอ เริ่มที่ 0.2) ความละเอียดเท่าไรก็ได้
-    หากรอบทองของตัวเลขเอง คืน (เลข, จำนวนจุด) หรือ None"""
+    หากรอบของตัวเลขเอง คืน (เลข, จำนวนจุด) หรือ None"""
     bgr = img[..., :3]
     height, width = bgr.shape[:2]
     screen = height / 0.7
@@ -81,9 +90,34 @@ def find_number(img):
     area = cv2.resize(bgr[top:bottom, left:right], None, fx=shrink, fy=shrink, interpolation=cv2.INTER_AREA)
     view = screen * shrink
     hsv = cv2.cvtColor(area, cv2.COLOR_BGR2HSV)
-    gold = cv2.GaussianBlur(cv2.inRange(hsv, (12, 60, 100), (38, 255, 255)), (5, 5), 1)
+    thin = cv2.morphologyEx(hsv[..., 2], cv2.MORPH_TOPHAT, np.ones((7, 7), np.uint8))   # เส้นสว่างบาง ๆ
+    gold = cv2.inRange(hsv, (12, 60, 100), (38, 255, 255))
+    lines = gold | cv2.threshold(thin, 45, 255, cv2.THRESH_BINARY)[1]
+    if cv2.countNonZero(lines) < 0.15 * view:
+        return None
+
+    def read_at(x, y, k):
+        """x, y = มุมภาพ 120x132 ที่ read_number ใช้ (พิกัดภาพจริง), k = ขนาดเทียบกับ 1080p ของกรอบ"""
+        x0, y0 = round(x), round(y)
+        x1, y1 = x0 + round(120 * k), y0 + round(132 * k)
+        if x0 >= 0 and y0 >= 0 and x1 <= width and y1 <= height:
+            return read_number(cv2.resize(bgr[y0:y1, x0:x1], (120, 132)))
+        return None
+
+    # วิธีหลัก: หาเส้นกรอบที่เป็นสี่เหลี่ยมจัตุรัสมุมมน (เส้นอื่นในแผง เช่น หลอดเวลา จะไม่ผ่าน)
+    low, high = 95 * 0.6 * view / 1080, 95 * 1.9 * view / 1080
+    for contour in cv2.findContours(lines, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)[0]:
+        x, y, w, h = cv2.boundingRect(contour)
+        if low <= w <= high and 0.9 <= w / h <= 1.1 and cv2.contourArea(cv2.convexHull(contour)) > 0.8 * w * h:
+            k = w / shrink / 95
+            found = read_at(x / shrink + left - 12 * k, y / shrink + top - 5 * k, k)
+            if found:
+                return found
+
+    # วิธีสำรองสำหรับกรอบสีทองที่เส้นขาดหรือปนกับฉากหลัง: เทียบกับภาพต้นแบบกรอบ
     if cv2.countNonZero(gold) < 0.15 * view:
         return None
+    gold = cv2.GaussianBlur(gold, (5, 5), 1)
 
     def search(steps):
         matches = []                                        # (คะแนน, ขั้น, x, y)
@@ -95,15 +129,11 @@ def find_number(img):
             if score > 0.25:
                 matches.append((score, step, x, y))
         for _, step, x, y in sorted(matches, reverse=True)[:8]:    # ลองจากที่เหมือนที่สุด
-            k = 96 * step * screen / 1080 / 96                     # กลับเป็นพิกัดภาพจริง
-            x0 = round(x / shrink + left + (8 - 12) * k)           # มุมภาพ 120x132 ที่ read_number ใช้
-            y0 = round(y / shrink + top + (8 - 5) * k)
-            x1, y1 = x0 + round(120 * k), y0 + round(132 * k)
-            if x0 >= 0 and y0 >= 0 and x1 <= width and y1 <= height:
-                found = read_number(cv2.resize(bgr[y0:y1, x0:x1], (120, 132)))
-                if found:
-                    _hit[:] = [step]
-                    return found
+            k = step * screen / 1080                               # กลับเป็นพิกัดภาพจริง
+            found = read_at(x / shrink + left + (8 - 12) * k, y / shrink + top + (8 - 5) * k, k)
+            if found:
+                _hit[:] = [step]
+                return found
         return None
 
     near = [v for v in _STEPS if _hit and abs(v - _hit[0]) < 0.04]

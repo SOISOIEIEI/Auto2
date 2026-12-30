@@ -1,5 +1,5 @@
 {
-  "version": "1.6.4",
+  "version": "1.6.5",
   "files": {
     "soisoi_app.py": "2b70ad6d153b53a21b8242c2fab8928d6de1374cc3e910f77dfb4f9152240db0",
     "soisoi_cloud.py": "7cb186d08d6801b4c5b8a2ee34e6c59485147952e789da7870421bace7e463ac",
@@ -8,9 +8,16 @@
     "goblin_bot.py": "e30628027610845683370cbe1d2f9dff514d97a5c4840d03513f09cdb677196c",
     "mandrake_bot.py": "ceb351e349ccd7075d8c676349078564aaafcebfc3cf1b33a976646d9191cb89",
     "mushroom_bot.py": "76e9d495e21f2bf6ca7134b33422b8503e99f9aa27db91c5d0f05e2da7af3329",
-    "knot_bot.py": "80b3cc2866a19d2dce5a2ae8ff65f072d6130f8b13ac55f1c81ea4a4c0a04711"
+    "knot_bot.py": "c12c051ec8e3e92af8a397bb2f1ccfe13ecad9804901bf654e1a4bf50f9ad5e2"
   },
   "changelog": [
+    {
+      "version": "1.6.5",
+      "items": [
+        "\u0e41\u0e01\u0e49\u0e2b\u0e0d\u0e49\u0e32\u0e19\u0e47\u0e2d\u0e15\u0e01\u0e23\u0e32\u0e2a\u0e2d\u0e48\u0e32\u0e19\u0e40\u0e25\u0e02\u0e44\u0e21\u0e48\u0e44\u0e14\u0e49 (\u0e01\u0e23\u0e2d\u0e1a\u0e40\u0e25\u0e02\u0e2a\u0e35\u0e02\u0e32\u0e27)",
+        "\u0e2d\u0e48\u0e32\u0e19\u0e40\u0e25\u0e02\u0e40\u0e23\u0e47\u0e27\u0e02\u0e36\u0e49\u0e19"
+      ]
+    },
     {
       "version": "1.6.4",
       "items": [
