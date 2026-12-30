@@ -18,6 +18,7 @@ import numpy as np
 import fish_bot as fb
 import goblin_bot as gob
 import herb_helper as hh
+import mandrake_bot as mb
 import soisoi_cloud as cloud
 
 BG, CARD, EDGE, YELLOW, INK = "#141416", "#1F1F23", "#2E2E34", "#FFC933", "#F5F5F7"
@@ -27,7 +28,8 @@ MASCOT_B64 = "iVBORw0KGgoAAAANSUhEUgAAALAAAACwCAYAAACvt+ReAAAgAElEQVR4AZzB6dOm+X
 CARDS = (
     ("fish", "ตกปลาอัตโนมัติ", "กด F เมื่อเข็มอยู่ในแถบเขียว", "เว้นขอบ", fb, "MARGIN", 0.05, 0.40, 0.01, "{:.2f}"),
     ("herb", "เก็บสมุนไพร", "เดินหาต้นเอง โปรแกรมกด F และ Space", "กดล่วงหน้า", hh, "LEAD", 0.0, 0.12, 0.005, "{:.3f} วิ"),
-    ("goblin", "ตีก็อบลิน", "ยืนชิลแล้วร่ายคาถาเมื่อมีเป้า", "ร่ายทุก", gob, "CAST_EVERY", 0.4, 2.0, 0.1, "{:.1f} วิ"),
+    ("goblin", "ตีก็อบลิน", "หาจากจุดแดง 360° · กด Q สวนอัตโนมัติ", "ร่ายทุก", gob, "CAST_EVERY", 0.4, 2.0, 0.1, "{:.1f} วิ"),
+    ("mandrake", "เก็บรากแมนเดรก", "กด F ที่ต้น แล้วกด W A S D ตามลำดับ", "เว้นปุ่ม", mb, "KEY_DELAY", 0.03, 0.40, 0.01, "{:.2f} วิ"),
 )
 
 
@@ -81,13 +83,13 @@ class App:
         self.count = {key: 0 for key, *_ in CARDS}
         self.paused, self.alive = False, True
         self.cards, self.photos, self.lines = {}, [], []
-        fit = (root.winfo_screenheight() - 90) / 820
-        self.s = max(0.8, min(root.winfo_fpixels("1i") / 96.0, fit, 1.8))
+        fit = (root.winfo_screenheight() - 90) / 948
+        self.s = max(0.7, min(root.winfo_fpixels("1i") / 96.0, fit, 1.8))
         px = self.px
         root.title(f"SOISOI Helper v{cloud.local_version()} - พัฒนาโดย SOISOI")
         root.configure(bg=BG)
         root.resizable(False, False)
-        self.cv = tk.Canvas(root, width=px(460), height=px(820), bg=BG, highlightthickness=0)
+        self.cv = tk.Canvas(root, width=px(460), height=px(948), bg=BG, highlightthickness=0)
         self.cv.pack()
 
         self.frames, self.tick = _mascot_frames(px(96)), 0
@@ -104,13 +106,13 @@ class App:
         for index, card in enumerate(CARDS):
             self.make_card(176 + index * 128, *card)
 
-        self.rect(20, 564, 420, 126, 12, LOGBG, BG)
-        self.text(34, 584, "บันทึกการทำงาน", 14, bold=True)
-        self.log_items = [self.text(34, 612 + i * 24, "", 13, MUTED) for i in range(3)]
+        self.rect(20, 692, 420, 126, 12, LOGBG, BG)
+        self.text(34, 712, "บันทึกการทำงาน", 14, bold=True)
+        self.log_items = [self.text(34, 740 + i * 24, "", 13, MUTED) for i in range(3)]
 
         self.button(20, "ตรวจอัปเดต", self.check_update, YELLOW, BG, None)
         self.button(235, "ตั้งค่าคลาวด์", self.set_cloud, BG, INK, "#44444C")
-        self.text(230, 778, "F8 พัก/ทำต่อ  ·  F9 บันทึกภาพ  ·  F10 ปิด", 13, DIM, anchor="center")
+        self.text(230, 906, "F8 พัก/ทำต่อ  ·  F9 บันทึกภาพ  ·  F10 ปิด", 13, DIM, anchor="center")
 
         try:                                        # แถบหัวหน้าต่างสีเข้มบน Windows
             root.update_idletasks()
@@ -147,8 +149,8 @@ class App:
             self.cv.tag_bind(item, "<Leave>", lambda _e: self.cv.config(cursor=""))
 
     def button(self, x, label, action, fill, color, edge):
-        items = (self.rect(x, 706, 205, 44, 12, fill, BG, edge),
-                 self.text(x + 102, 728, label, 15, color, bold=True, anchor="center"))
+        items = (self.rect(x, 834, 205, 44, 12, fill, BG, edge),
+                 self.text(x + 102, 856, label, 15, color, bold=True, anchor="center"))
         self.click(items, action)
 
     def make_card(self, y, key, title, detail, label, module, name, low, high, step, fmt):
@@ -329,6 +331,7 @@ class App:
         fisher, cutter = fb.Fisher(), hh.Cutter()
         last_bar = last_f = retry_at = 0.0
         goblin = gob.GoblinBot()
+        mandrake = mb.Solver()
 
         with mss.mss() as screen:
             while self.alive:
@@ -358,6 +361,8 @@ class App:
 
                 if not self.on["goblin"]:
                     goblin.reset()
+                if not self.on["mandrake"] or self.paused:
+                    mandrake.reset()
 
                 if in_game and tapped(0x78):
                     shot = screen.grab({"left": x, "top": y, "width": w, "height": h})
@@ -399,7 +404,23 @@ class App:
                         fb.press_f(user32)
                         self.q.put(("fish", "ตกปลา: กด F"))
 
-                if self.on["herb"]:
+                if self.on["mandrake"]:                # หน้าต่างกดปุ่มเปิดอยู่: ทำอย่างเดียว
+                    s = h / 1080
+                    row = np.asarray(screen.grab({
+                        "left": round(x + w / 2 - 260 * s), "top": round(y + 555 * s),
+                        "width": round(520 * s), "height": round(75 * s)}))
+                    found = mb.read_keys(row if s == 1 else cv2.resize(row, (520, 75)))
+                    if found:
+                        key = mandrake.update(found, time.monotonic())
+                        if key:
+                            hh.press(user32, mb.SCAN[key])
+                            self.q.put(("mandrake", f"แมนเดรก: กด {key}"))
+                        last_bar = time.perf_counter()
+                        time.sleep(0.01)
+                        continue
+                    mandrake.reset()
+
+                if self.on["herb"] or self.on["mandrake"]:
                     s = h / 1080
                     mid = x + w / 2
 
@@ -408,7 +429,7 @@ class App:
                             "left": round(mid + dx * s), "top": round(y + top * s),
                             "width": round(width * s), "height": round(height * s)}))
 
-                    bar = hh.find_bar(grab(-218, 560, 436, 20), s)
+                    bar = hh.find_bar(grab(-218, 560, 436, 20), s) if self.on["herb"] else None
                     now = time.perf_counter()
                     if bar:
                         last_bar = now
@@ -424,7 +445,8 @@ class App:
                             if hh.find_collect(area):
                                 hh.press(user32, 0x21)
                                 last_f = now
-                                self.q.put(("herb", "สมุนไพร: กด F"))
+                                kind = "herb" if self.on["herb"] else "mandrake"
+                                self.q.put((kind, "กด F เก็บ"))
 
                 if self.on["goblin"]:                  # เฉพาะตอนเกมอยู่หน้าจอ
                     result = goblin.step(screen, user32, x, y, w, h)
