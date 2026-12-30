@@ -828,11 +828,10 @@ class App:
                     solver.reset()
 
                 if self.on["knot"]:
-                    s = h / 1080
                     area = np.asarray(screen.grab({
-                        "left": round(x + w / 2 - 60 * s), "top": round(y + 528 * s),
-                        "width": round(120 * s), "height": round(132 * s)}))
-                    found = kb.read_number(area if s == 1 else cv2.resize(area, (120, 132)))
+                        "left": round(x + w / 2 - 0.4 * h), "top": round(y + 0.2 * h),
+                        "width": round(0.8 * h), "height": round(0.7 * h)}))
+                    found = kb.find_number(area)
                     if found:
                         key = knot.update(found, time.monotonic())
                         if key:
