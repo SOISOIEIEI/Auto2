@@ -11,19 +11,27 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).parent
+DEFAULT_REPO = "https://github.com/SOISOIEIEI/Auto2"
 
 
 def local_version():
     try:
-        return json.loads((HERE / "version.json").read_text("utf-8"))["version"]
+        return json.loads((HERE / "version.json").read_text("utf-8-sig"))["version"]
     except (OSError, ValueError, KeyError):
         return "0.0.0"
 
 
-def base_url():
+def repo_url():
     try:
-        url = (HERE / "cloud.txt").read_text("utf-8").strip().rstrip("/")
+        url = (HERE / "cloud.txt").read_text("utf-8-sig").strip().rstrip("/")
     except OSError:
+        return DEFAULT_REPO
+    return url or None
+
+
+def base_url():
+    url = repo_url()
+    if not url:
         return None
     if url.startswith("https://github.com/"):
         url = url.removesuffix(".git").replace("github.com", "raw.githubusercontent.com") + "/main"
@@ -31,13 +39,20 @@ def base_url():
 
 
 def fetch(url):
-    with urllib.request.urlopen(f"{url}?t={int(time.time())}", timeout=10) as reply:
+    req = urllib.request.Request(
+        f"{url}?t={int(time.time())}",
+        headers={"User-Agent": "SOISOI-Helper/1.2"},
+    )
+    with urllib.request.urlopen(req, timeout=10) as reply:
         return reply.read()
 
 
 def check():
     """คืนข้อมูลเวอร์ชันใหม่ หรือ None ถ้าเป็นล่าสุดแล้ว"""
-    info = json.loads(fetch(base_url() + "version.json"))
+    base = base_url()
+    if not base:
+        return None
+    info = json.loads(fetch(base + "version.json").decode("utf-8-sig"))
     number = lambda v: tuple(int(p) for p in v.split("."))
     return info if number(info["version"]) > number(local_version()) else None
 

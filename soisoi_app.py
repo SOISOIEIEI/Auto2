@@ -19,6 +19,7 @@ import cv2
 import numpy as np
 
 import fish_bot as fb
+import goblin_bot as gob
 import herb_helper as hh
 import soisoi_cloud as cloud
 
@@ -224,6 +225,23 @@ def _render_orb_rgba(size, color_hex, glow_hex=None, inner_dot=False, border_hex
     return _to_photo(cv2.resize(np.clip(bgra, 0, 255).astype(np.uint8), (int(size), int(size)), interpolation=cv2.INTER_AREA))
 
 
+def _render_halo_ring_rgba(size, color_hex, thickness=1.8, glow_alpha=0.35, ss=3):
+    """วงแหวนเรืองแสง Anti-aliased คมเนียนสำหรับตราบ้านและน้องแบดเจอร์"""
+    S = int(size * ss)
+    rgb = np.zeros((S, S, 3), dtype=np.float32)
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
+    c = (S - 1) / 2.0
+    dist = np.sqrt((xx - c) ** 2 + (yy - c) ** 2)
+    ring_r = S * 0.42
+    half_t = max(0.8, thickness * ss * 0.5)
+    ring_a = np.clip(1.0 - np.abs(dist - ring_r) / half_t, 0.0, 1.0)
+    glow_a = np.exp(-((dist - ring_r) / (S * 0.055)) ** 2) * glow_alpha
+    a = np.clip(np.maximum(ring_a * 0.92, glow_a), 0.0, 1.0)
+    rgb[:] = _hex_bgr(color_hex)[None, None, :]
+    bgra = np.dstack([rgb, a * 255.0])
+    return _to_photo(cv2.resize(np.clip(bgra, 0, 255).astype(np.uint8), (int(size), int(size)), interpolation=cv2.INTER_AREA))
+
+
 def _render_feature_badge(kind, size, ss=3):
     """สร้างไอคอนมินิมอลน่ารักในวงกลมสีทอง (BGRA โปร่งใส)"""
     S = int(size * ss)
@@ -249,6 +267,10 @@ def _render_feature_badge(kind, size, ss=3):
         cv2.circle(rgb, (cx - int(6 * ss), cy - int(2 * ss)), max(2, int(1.5 * ss)), _hex_bgr("#1c160e").tolist(), -1, cv2.LINE_AA)
         cv2.circle(rgb, (cx - int(6.3 * ss), cy - int(2.3 * ss)), max(1, int(0.6 * ss)), cream, -1, cv2.LINE_AA)
         cv2.ellipse(rgb, (cx, cy + int(8.5 * ss)), (int(8 * ss), int(2 * ss)), 0, 10, 170, _hex_bgr(GOLD_SOFT).tolist(), max(1, int(1.2 * ss)), cv2.LINE_AA)
+    elif kind == "goblin":                       # ไม้กายสิทธิ์กับประกาย
+        cv2.line(rgb, (cx - int(9 * ss), cy + int(9 * ss)), (cx + int(5 * ss), cy - int(5 * ss)), gold, int(2.6 * ss), cv2.LINE_AA)
+        for dx, dy, r in ((8, -9, 2.6), (10, 1, 1.5), (-2, -10, 1.5)):
+            cv2.circle(rgb, (cx + int(dx * ss), cy + int(dy * ss)), int(r * ss), cream, -1, cv2.LINE_AA)
     else:
         stem_pts = np.array([[cx, cy + int(11 * ss)], [cx, cy - int(2 * ss)]], np.int32)
         cv2.polylines(rgb, [stem_pts], False, gold, max(2, int(2.2 * ss)), cv2.LINE_AA)
@@ -546,8 +568,8 @@ class SmoothSlider:
 class App:
     def __init__(self, root):
         self.root, self.q = root, queue.Queue()
-        self.on = {"fish": False, "herb": False}
-        self.count = {"fish": 0, "herb": 0}
+        self.on = {"fish": False, "herb": False, "goblin": False}
+        self.count = {"fish": 0, "herb": 0, "goblin": 0}
         self.paused, self.alive = False, True
         self.toggles, self.sliders, self.card_refs = {}, {}, {}
         self.anim_tick = 0
@@ -557,6 +579,8 @@ class App:
             self.s = max(1.0, min(1.85, root.winfo_fpixels("1i") / 96.0))
         except Exception:
             self.s = 1.0
+        # ย่อให้พอดีจอ เพราะมีการ์ด 3 ใบ
+        self.s = max(0.8, min(self.s, (root.winfo_screenheight() - 90) / 850))
         s = self.s
 
         ver = cloud.local_version()
@@ -591,18 +615,22 @@ class App:
 
         hx, hy, hw, hh_ = hero_box
 
-        # Drifting golden fireflies (drawn BEHIND text and characters!)
+        # Drifting golden fireflies kept in the warm side aura zones (never covering center title text!)
         rng = random.Random(42)
         self.particles = []
-        for _ in range(16):
-            px = hx + rng.uniform(18 * s, hw - 18 * s)
-            py = hy + rng.uniform(14 * s, hh_ - 26 * s)
+        self._hero_hx, self._hero_hy, self._hero_hw, self._hero_hh = hx, hy, hw, hh_
+        for idx in range(16):
+            if idx % 2 == 0:
+                px = hx + rng.uniform(16 * s, round(122 * s))
+            else:
+                px = hx + rng.uniform(hw - round(136 * s), hw - 16 * s)
+            py = hy + rng.uniform(16 * s, hh_ - 26 * s)
             pr = rng.uniform(1.0 * s, 2.2 * s)
-            spd = rng.uniform(0.16 * s, 0.42 * s)
+            spd = rng.uniform(0.16 * s, 0.38 * s)
             ph = rng.uniform(0, math.tau)
             col = rng.choice((GOLD, GOLD_SOFT, CREAM))
             item = self.hero.create_oval(px - pr, py - pr, px + pr, py + pr, fill=col, outline="")
-            self.particles.append([item, px, py, pr, spd, ph])
+            self.particles.append([item, px, py, pr, spd, ph, idx % 2])
 
         # Transparent animated crest (left) & mascot (right)
         crest_base_sz = round(76 * s)
@@ -615,15 +643,22 @@ class App:
         self.crest_cx, self.crest_cy = hx + round(58 * s), hy + round(76 * s)
         self.mascot_cx, self.mascot_cy = hx + hw - round(66 * s), hy + round(76 * s)
 
-        cr, mr = round(42 * s), round(50 * s)
-        self.crest_halo = self.hero.create_oval(
-            self.crest_cx - cr, self.crest_cy - cr, self.crest_cx + cr, self.crest_cy + cr,
-            outline="#6b5220", width=max(1, round(1.5 * s)),
-        )
-        self.mascot_halo = self.hero.create_oval(
-            self.mascot_cx - mr, self.mascot_cy - mr, self.mascot_cx + mr, self.mascot_cy + mr,
-            outline="#785b22", width=max(1, round(1.5 * s)),
-        )
+        # Smooth anti-aliased pulsing halo rings (pre-rendered RGBA frames)
+        self.crest_halo_frames = [
+            _render_halo_ring_rgba(round((98 + i * 2.0) * s), _lerp_hex("#5a441d", GOLD, i / 7.0),
+                                   thickness=1.6, glow_alpha=0.14 + 0.24 * (i / 7.0))
+            for i in range(8)
+        ]
+        self.mascot_halo_frames = [
+            _render_halo_ring_rgba(round((116 + i * 2.2) * s), _lerp_hex("#5c461e", GOLD_SOFT, i / 7.0),
+                                   thickness=1.7, glow_alpha=0.16 + 0.24 * (i / 7.0))
+            for i in range(8)
+        ]
+        self._photos.extend(self.crest_halo_frames)
+        self._photos.extend(self.mascot_halo_frames)
+
+        self.crest_halo = self.hero.create_image(self.crest_cx, self.crest_cy, image=self.crest_halo_frames[0])
+        self.mascot_halo = self.hero.create_image(self.mascot_cx, self.mascot_cy, image=self.mascot_halo_frames[0])
 
         self.crest_item = self.hero.create_image(self.crest_cx, self.crest_cy, image=self.crest_frames[0])
         self.mascot_item = self.hero.create_image(self.mascot_cx, self.mascot_cy, image=self.mascot_frames[0])
@@ -669,6 +704,12 @@ class App:
             main, "herb", "ตัวช่วยเก็บสมุนไพร", "เดินหาต้นเอง แล้วโปรแกรมกด F และ Space ให้",
             "กด Space ล่วงหน้า", hh, "LEAD", 0.0, 0.12, 0.005,
             lambda v: f"{v:.3f} วิ",
+        )
+
+        self._make_card(
+            main, "goblin", "ตีก็อบลินอัตโนมัติ", "กด F4 ยืนชิล แล้วร่ายคาถาเมื่อมีก็อบลิน",
+            "หยุดเองใน", gob, "MINUTES", 1, 30, 1,
+            lambda v: f"{v:.0f} นาที",
         )
 
         # ---------- 3. Status & Activity Log Card ----------
@@ -833,17 +874,16 @@ class App:
         t = self.anim_tick * 0.065
         s = self.s
 
-        # 1. Animated House Crest (sway + diagonal gold shimmer + pulsing ring)
+        # 1. Animated House Crest (sway + diagonal gold shimmer + smooth anti-aliased pulsing ring)
         ci = (self.anim_tick // 2) % len(self.crest_frames)
         cy_off = math.sin(t * 1.1) * 2.4 * s
         self.hero.coords(self.crest_item, self.crest_cx, self.crest_cy + cy_off)
         self.hero.itemconfig(self.crest_item, image=self.crest_frames[ci])
 
         cp = 0.5 + 0.5 * math.sin(t * 1.8)
-        cr = round((40 + cp * 3.5) * s)
-        self.hero.coords(self.crest_halo, self.crest_cx - cr, self.crest_cy + cy_off - cr,
-                         self.crest_cx + cr, self.crest_cy + cy_off + cr)
-        self.hero.itemconfig(self.crest_halo, outline=_lerp_hex("#493818", GOLD, cp * 0.85))
+        chi = min(len(self.crest_halo_frames) - 1, round(cp * (len(self.crest_halo_frames) - 1)))
+        self.hero.coords(self.crest_halo, self.crest_cx, self.crest_cy + cy_off)
+        self.hero.itemconfig(self.crest_halo, image=self.crest_halo_frames[chi])
 
         # 2. Animated Cute Badger Mascot (floating bob + breathing + sprout pulse)
         mi = (self.anim_tick // 2) % len(self.mascot_frames)
@@ -852,10 +892,9 @@ class App:
         self.hero.itemconfig(self.mascot_item, image=self.mascot_frames[mi])
 
         mp = 0.5 + 0.5 * math.sin(t * 1.8 + 1.2)
-        mr = round((49 + mp * 4.0) * s)
-        self.hero.coords(self.mascot_halo, self.mascot_cx - mr, self.mascot_cy + my_off - mr,
-                         self.mascot_cx + mr, self.mascot_cy + my_off + mr)
-        self.hero.itemconfig(self.mascot_halo, outline=_lerp_hex("#4c3a19", GOLD_SOFT, mp * 0.8))
+        mhi = min(len(self.mascot_halo_frames) - 1, round(mp * (len(self.mascot_halo_frames) - 1)))
+        self.hero.coords(self.mascot_halo, self.mascot_cx, self.mascot_cy + my_off)
+        self.hero.itemconfig(self.mascot_halo, image=self.mascot_halo_frames[mhi])
 
         # 3. Twinkling 4-point magic stars orbiting delicately around mascot & crest
         for st, cx, cy, rx, ry, ph in self.stars:
@@ -873,14 +912,23 @@ class App:
             ]
             self.hero.coords(st, *pts)
 
-        # 4. Drifting golden fireflies inside hero card
+        # 4. Drifting golden fireflies inside side aura zones
+        hx, hy, hw, hh_ = self._hero_hx, self._hero_hy, self._hero_hw, self._hero_hh
         for p in self.particles:
-            item, px, py, pr, spd, ph = p
+            item, px, py, pr, spd, ph, side = p
             py -= spd
-            px += math.sin(t * 0.9 + ph) * 0.28 * s
-            if py < 14 * s:
-                py = 144 * s
-                px = 22 * s + ((px * 37.0) % (self.W - 68 * s))
+            px += math.sin(t * 0.9 + ph) * 0.24 * s
+            if side == 0:
+                min_x, max_x = hx + 14 * s, hx + round(122 * s)
+            else:
+                min_x, max_x = hx + hw - round(136 * s), hx + hw - 14 * s
+            if px < min_x:
+                px = min_x
+            elif px > max_x:
+                px = max_x
+            if py < hy + 14 * s:
+                py = hy + hh_ - 24 * s
+                px = min_x + ((px * 37.0) % max(1.0, max_x - min_x))
             p[1], p[2] = px, py
             tw = 0.65 + 0.45 * math.sin(t * 2.6 + ph)
             rr = pr * tw
@@ -897,9 +945,20 @@ class App:
         self.root.after(33, self.animate)
 
     def set_cloud(self):
-        url = simpledialog.askstring("คลาวด์", "วางลิงก์ GitHub repo ของคุณ", parent=self.root)
+        current = cloud.repo_url() or cloud.DEFAULT_REPO
+        url = simpledialog.askstring(
+            "คลาวด์",
+            "วางลิงก์ GitHub repo ของคุณ",
+            initialvalue=current,
+            parent=self.root,
+        )
         if url:
-            (cloud.HERE / "cloud.txt").write_text(url.strip(), "utf-8")
+            clean = url.strip().rstrip("/")
+            if not clean.startswith("https://"):
+                self.add_log("ลิงก์คลาวด์ต้องขึ้นต้นด้วย https://")
+                return
+            (cloud.HERE / "cloud.txt").write_text(clean, "utf-8")
+            self.add_log(f"ตั้งคลาวด์เป็น {clean}")
             self.check_update()
 
     def background(self, job):
@@ -950,7 +1009,7 @@ class App:
                     self.background(lambda info=text: self.install(info))
                 continue
             if kind == "restart":
-                subprocess.Popen([sys.executable, str(cloud.HERE / "soisoi_app.py")])
+                subprocess.Popen([sys.executable, str(cloud.HERE / "soisoi_app.py")], cwd=str(cloud.HERE))
                 return self.close()
             if kind == "quit":
                 return self.close()
@@ -967,7 +1026,10 @@ class App:
                 self.count[kind] += 1
                 ref = self.card_refs[kind]
                 ref["canvas"].itemconfig(ref["counter"], text=f"ส่งปุ่มแล้ว {self.count[kind]} ครั้ง")
-            self.add_log(text)
+            if kind == "goblin_stop" and self.on["goblin"]:
+                self.toggle("goblin")
+            if text:
+                self.add_log(text)
         self.root.after(100, self.poll)
 
     def worker(self):
@@ -992,6 +1054,7 @@ class App:
 
         fisher, cutter = fb.Fisher(), hh.Cutter()
         last_bar = last_f = 0.0
+        goblin = gob.GoblinBot()
 
         with mss.mss() as screen:
             while self.alive:
@@ -1005,7 +1068,7 @@ class App:
                         return
                     if pause_key:
                         self.paused = not self.paused
-                active = self.on["fish"] or self.on["herb"]
+                active = any(self.on.values())
                 new = ("พักอยู่ กด F8 เพื่อทำต่อ" if self.paused else
                        "กดเริ่ม แล้วสลับเข้าเกม" if not active else
                        "กำลังทำงานในเกม" if in_game else
@@ -1018,6 +1081,9 @@ class App:
                     fisher.reset()
                 if not self.on["herb"] or self.paused:
                     cutter.reset()
+
+                if not self.on["goblin"]:
+                    goblin.reset()
 
                 if in_game and tapped(0x78):
                     shot = screen.grab({"left": x, "top": y, "width": w, "height": h})
@@ -1072,6 +1138,14 @@ class App:
                                 hh.press(user32, 0x21)
                                 last_f = now
                                 self.q.put(("herb", "สมุนไพร: กด F"))
+
+                if self.on["goblin"]:                  # เฉพาะตอนเกมอยู่หน้าจอ
+                    result = goblin.step(screen, user32, x, y, w, h)
+                    if result:
+                        self.q.put(result)
+                        if result[0] == "goblin_stop":
+                            goblin.reset()
+                            time.sleep(0.3)
                 time.sleep(0.001)
 
 
