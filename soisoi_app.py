@@ -840,7 +840,7 @@ class App:
                         last_bar = time.perf_counter()
                         time.sleep(0.01)
                         continue
-                    knot.reset()
+                    knot.miss(time.monotonic())
 
                 if any(self.on[k] for k in ("herb", "mandrake", "mushroom", "knot")):
                     s = h / 1080

@@ -6,9 +6,35 @@ import numpy as np
 
 KEY_DELAY = 0.30     # รอกี่วินาทีหลังเลขขึ้น / ระหว่างปุ่ม
 RETRY = 1.0          # กดแล้วจุดไม่ขยับภายในเวลานี้ กดซ้ำ
+MISS = 0.5           # อ่านพลาดสั้นกว่านี้ ยังนับว่าเป็นเลขเดิม
+NORM = 720           # ย่อจอลงเหลือเท่านี้ก่อนค้นหากรอบ จอใหญ่จะได้ไม่ช้า
+_STEPS = [round(float(v), 2) for v in np.arange(0.6, 1.9, 0.03)]
+_hit = []            # ขนาดกรอบที่เจอครั้งล่าสุด ลองก่อน
 SCAN = {"1": 0x02, "2": 0x03, "3": 0x04, "4": 0x05}
 _ATLAS = cv2.imdecode(np.frombuffer(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAEAAAAAUCAAAAAAYHWTjAAACw0lEQVQ4EW3BXWiVZQAA4OfToJi1DP8SDLQGm1SQBEk6WrFGELJzluwrYoHMiHLrmIILjLrwopoXah4zSZ2KUeJ34Y4XWSwioQ26kvDGNQthoRYHUZQVKL6955t/q54nkTvYhTST66tb1kb101OHRNPrN+ho4vjIhV1X3BJQLpGIVnW1itIMS7p73TRRHFK3uYfrf3rgbqzZc1Wu/kAR5RKJJ+d3vSyXZqi0Y7hYXVJ5CE2j72/CtnWeX7sCn62RKx4RlUskxxfPcWFsqSjNEFCdg75+DDcHXF45RM+2u7iYDolmfv10pUC5RHJ+nj8KPwVRmiGgcBSNpzDcPNbA962i6iy8tUuUFXasQ7lE8nCbod8EUZqh0k7hKBpPYbh5/kdzF51tFVVncfqZc3juyPjjAeUSiVwQpZlodq+vRtHXj+FmzK0/jcdG7mNgteibF148FlAukcgFUZq5w4/L0TTqhhmHVnDk1b/R8sPG/usB5RKJXBClmdu69zJRHFLz2kxeWebiwU1VLDx5tuW8gHKJRC6I0sxtlXYGVqvp/WSamu1rRbM/7+jZSUC5RCIXRGnmlr3drB6Qe6qV3vtn4OTKMa/v3tmD8QWUSyRyQZRmburvUy0Ou8O9+zumUS3+fPKell/w9nb2vXFNIhdEaWZS3WCbE4VxU219ByNXW7ZsFH3bgkd/lcgFUZrJNVYaHS34t87D/kciF0RppqZtsM67m9UsHxx5s6HtA7nOw/7j0ngiF0RpJurrN1EcUlM32OZ0w191cp2HRY+YtKXAgU3XJhK5IEozVNqNFkbVNHb3ia7v3nBZdOIJfPieSQHlEomaBeOi9VsRTDWyjI3nqe9dNJ2B9ZfkHjyHMy+dkLCPZxeq2Y9Vpmpe2+mWNXuuqvl43tLFot+/qyQEd/iiy1TJ9PoNOppc3uHLM1dMGmtwQ+UfTDzxAtRVWuwAAAAASUVORK5CYII="), np.uint8), 0)
 DIGITS = {c: _ATLAS[:, i * 16:(i + 1) * 16] for i, c in enumerate("1234")}
+
+
+def _glyphs(bgr):
+    """ตัดตัวเลขออกจากพื้นหลัง ลองหลายระดับความสว่าง (จอสว่าง/HDR พื้นหลังจะปนมา)"""
+    inner = bgr[20:84, 25:85]
+    gray, low = cv2.cvtColor(inner, cv2.COLOR_BGR2GRAY), inner.min(axis=2)
+    for plane, level in ((gray, 150), (gray, 190), (gray, 220), (low, 190), (low, 215)):
+        count, labels, stats, centers = cv2.connectedComponentsWithStats((plane > level).astype(np.uint8))
+        fits = [i for i in range(1, count) if 8 <= stats[i, 2] <= 40 and 28 <= stats[i, 3] <= 52]
+        if fits:                                        # เอาชิ้นที่อยู่กลางกรอบที่สุด
+            i = min(fits, key=lambda n: abs(centers[n][0] - 30) + abs(centers[n][1] - 32))
+            x, y, w, h = stats[i, :4]
+            glyph = (labels[y:y + h, x:x + w] == i).astype(np.uint8) * 255
+            yield cv2.resize(glyph, (16, 20), interpolation=cv2.INTER_AREA)
+
+
+def _count_dots(bgr):
+    """นับจุดที่สว่าง: เอาเฉพาะจุดเล็ก ๆ ที่เด่นกว่ารอบข้าง ไม่นับฉากหลังสว่าง"""
+    strip = cv2.cvtColor(bgr[108:126], cv2.COLOR_BGR2GRAY)
+    lift = cv2.morphologyEx(strip, cv2.MORPH_TOPHAT, np.ones((15, 15), np.uint8))
+    stats = cv2.connectedComponentsWithStats(((strip > 120) & (lift > 45)).astype(np.uint8))[2]
+    return sum(1 for _, _, w, h, area in stats[1:] if 3 <= w <= 14 and 3 <= h <= 14 and area >= 0.55 * w * h)
 
 
 def read_number(img):
@@ -17,23 +43,16 @@ def read_number(img):
     bgr = img[..., :3]
     box = cv2.cvtColor(bgr[5:102, 6:104], cv2.COLOR_BGR2HSV)       # กรอบทองรอบตัวเลข
     edge = np.concatenate([box[:6].reshape(-1, 3), box[-6:].reshape(-1, 3)])
-    gold = (edge[:, 0] > 15) & (edge[:, 0] < 35) & (edge[:, 1] > 90) & (edge[:, 2] > 130)
+    gold = (edge[:, 0] > 12) & (edge[:, 0] < 38) & (edge[:, 1] > 70) & (edge[:, 2] > 110)
     if gold.mean() < 0.12:
         return None
-    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-    ink = (gray[20:84, 25:85] > 150).astype(np.uint8) * 255
-    if not ink.any():
-        return None
-    x, y, w, h = cv2.boundingRect(ink)
-    if not (8 <= w <= 40 and 28 <= h <= 52):
-        return None
-    glyph = cv2.resize(ink[y:y + h, x:x + w], (16, 20), interpolation=cv2.INTER_AREA)
-    scores = {c: cv2.matchTemplate(glyph, t, cv2.TM_CCOEFF_NORMED)[0, 0] for c, t in DIGITS.items()}
-    best = max(scores, key=scores.get)
-    if scores[best] < 0.75:
-        return None
-    dots = (gray[108:126, :] > 120).astype(np.uint8)
-    return best, cv2.connectedComponents(dots)[0] - 1
+    best, score = None, 0.75
+    for glyph in _glyphs(bgr):
+        for c, template in DIGITS.items():
+            value = cv2.matchTemplate(glyph, template, cv2.TM_CCOEFF_NORMED)[0, 0]
+            if value > score:
+                best, score = c, value
+    return (best, _count_dots(bgr)) if best else None
 
 
 def _frame(size):
@@ -58,28 +77,37 @@ def find_number(img):
     screen = height / 0.7
     left, right = round(width / 2 - 0.16 * screen), round(width / 2 + 0.16 * screen)
     top, bottom = round(0.18 * screen), round(0.52 * screen)
-    hsv = cv2.cvtColor(bgr[top:bottom, left:right], cv2.COLOR_BGR2HSV)
-    gold = cv2.GaussianBlur(cv2.inRange(hsv, (15, 80, 110), (35, 255, 255)), (5, 5), 1)
-    if cv2.countNonZero(gold) < 0.15 * screen:
+    shrink = min(1.0, NORM / screen)
+    area = cv2.resize(bgr[top:bottom, left:right], None, fx=shrink, fy=shrink, interpolation=cv2.INTER_AREA)
+    view = screen * shrink
+    hsv = cv2.cvtColor(area, cv2.COLOR_BGR2HSV)
+    gold = cv2.GaussianBlur(cv2.inRange(hsv, (12, 60, 100), (38, 255, 255)), (5, 5), 1)
+    if cv2.countNonZero(gold) < 0.15 * view:
         return None
-    matches = []                                        # (คะแนน, ขนาดกรอบ, x, y)
-    for step in np.arange(0.6, 1.9, 0.03):
-        size = 96 * step * screen / 1080
-        template = _frame(size)
-        if template.shape[0] >= min(gold.shape):
-            break
-        _, score, _, (x, y) = cv2.minMaxLoc(cv2.matchTemplate(gold, template, cv2.TM_CCOEFF_NORMED))
-        if score > 0.3:
-            matches.append((score, size, x + left, y + top))
-    for _, size, x, y in sorted(matches, reverse=True)[:8]:    # ลองจากที่เหมือนที่สุด
-        k = size / 96
-        x0, y0 = round(x + (8 - 12) * k), round(y + (8 - 5) * k)   # มุมภาพ 120x132 ที่ read_number ใช้
-        x1, y1 = x0 + round(120 * k), y0 + round(132 * k)
-        if x0 >= 0 and y0 >= 0 and x1 <= width and y1 <= height:
-            found = read_number(cv2.resize(bgr[y0:y1, x0:x1], (120, 132)))
-            if found:
-                return found
-    return None
+
+    def search(steps):
+        matches = []                                        # (คะแนน, ขั้น, x, y)
+        for step in steps:
+            template = _frame(96 * step * view / 1080)
+            if template.shape[0] >= min(gold.shape):
+                break
+            _, score, _, (x, y) = cv2.minMaxLoc(cv2.matchTemplate(gold, template, cv2.TM_CCOEFF_NORMED))
+            if score > 0.25:
+                matches.append((score, step, x, y))
+        for _, step, x, y in sorted(matches, reverse=True)[:8]:    # ลองจากที่เหมือนที่สุด
+            k = 96 * step * screen / 1080 / 96                     # กลับเป็นพิกัดภาพจริง
+            x0 = round(x / shrink + left + (8 - 12) * k)           # มุมภาพ 120x132 ที่ read_number ใช้
+            y0 = round(y / shrink + top + (8 - 5) * k)
+            x1, y1 = x0 + round(120 * k), y0 + round(132 * k)
+            if x0 >= 0 and y0 >= 0 and x1 <= width and y1 <= height:
+                found = read_number(cv2.resize(bgr[y0:y1, x0:x1], (120, 132)))
+                if found:
+                    _hit[:] = [step]
+                    return found
+        return None
+
+    near = [v for v in _STEPS if _hit and abs(v - _hit[0]) < 0.04]
+    return (search(near) if near else None) or search(_STEPS)
 
 
 class Solver:
@@ -87,16 +115,30 @@ class Solver:
         self.reset()
 
     def reset(self):
-        self.last, self.sent, self.since, self.when = None, None, 0.0, 0.0
+        self.digit = self.sent = None
+        self.dots = self.sent_dots = 0
+        self.since = self.dots_since = self.when = self.seen = 0.0
+
+    def miss(self, now):
+        """เฟรมนี้อ่านไม่เจอ: ล้างค่าเมื่อหายไปนานจริง ๆ เท่านั้น"""
+        if now - self.seen > MISS:
+            self.reset()
 
     def update(self, found, now):
-        """คืนเลขที่ต้องกดตอนนี้ หรือ None"""
-        if found != self.last:                      # เลขหรือจุดเปลี่ยน เริ่มจับเวลาใหม่
-            self.last, self.since = found, now
+        """คืนเลขที่ต้องกดตอนนี้ หรือ None (จับเวลาจากตัวเลข จุดเป็นแค่ตัวช่วย)"""
+        digit, dots = found
+        self.seen = now
+        if digit != self.digit:                     # เลขใหม่ เริ่มจับเวลาใหม่
+            self.digit, self.since = digit, now
+            self.dots, self.dots_since = dots, now
             return None
+        if dots != self.dots:
+            self.dots, self.dots_since = dots, now
         if now - self.since < KEY_DELAY:
             return None
-        if self.sent == found and now - self.when < RETRY:
-            return None
-        self.sent, self.when = found, now
-        return found[0]
+        if self.sent == digit and now - self.when < RETRY:
+            moved = dots > self.sent_dots and now - self.dots_since >= KEY_DELAY
+            if not moved:
+                return None
+        self.sent, self.sent_dots, self.when = digit, dots, now
+        return digit
