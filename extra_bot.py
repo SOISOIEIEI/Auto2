@@ -34,30 +34,44 @@ def ring(img):
     return False
 
 
-def _band(mask, need, height):
-    start = None
-    for row, ok in enumerate(list(mask.sum(axis=1) >= need) + [False]):
-        if ok and start is None:
-            start = row
-        elif not ok and start is not None:
-            if row - start >= height:
-                return start, row
-            start = None
-    return None
-
-
-def panel(img):
-    """img = x530-1000, y100-600 คืน (แถบมินิเกมหรือ None, ปุ่มทองสว่างไหม)"""
+def panel(img, h):
+    """หาแถบมินิเกมและปุ่มทองเองในภาพกลางจอ (h = ความสูงจอ) ขนาดหน้าต่างเท่าไรก็ได้
+    คืน ((ขอบเขียวซ้าย, ขอบเขียวขวา, เข็ม) หรือ None, จุดกลางปุ่มทองสว่าง หรือ None)"""
     b, g, r = (img[..., i].astype(np.int16) for i in range(3))
     green = (g - r > 40) & (g > 80) & (b > 60)
     gold = (r > 170) & (g > 140) & (b < 130)
-    bar, zone = None, _band(green, 30, 22)
-    if zone:
-        gx = np.flatnonzero(green[zone[0]:zone[1]].mean(axis=0) > 0.7)
-        nx = np.flatnonzero(gold[zone[0]:zone[1]].mean(axis=0) > 0.8)
-        if gx.size and 0 < nx.size <= 10 and 30 <= gx[-1] - gx[0] <= 320:
-            bar = int(gx[0]), int(gx[-1]), float(nx.mean())
-    return bar, _band(gold, 300, 25) is not None
+    dark = np.maximum(np.maximum(r, g), b) < 80
+
+    button = None
+    count, _, stats, _ = cv2.connectedComponentsWithStats(gold.astype(np.uint8))
+    for x, y, bw, bh, area in sorted(stats[1:count].tolist(), key=lambda v: -v[4]):
+        if bw >= 0.18 * h and 0.022 * h <= bh <= 0.075 * h and bw >= 5 * bh and area >= 0.7 * bw * bh:
+            button = x + bw // 2, y + bh // 2
+            break
+
+    count, _, stats, _ = cv2.connectedComponentsWithStats(green.astype(np.uint8))
+    for x, y, bw, bh, area in sorted(stats[1:count].tolist(), key=lambda v: -v[4]):
+        if not (0.018 * h <= bh <= 0.06 * h and 0.008 * h <= bw <= 0.4 * h and area >= 0.8 * bw * bh):
+            continue
+        rows = slice(y + 2, y + bh - 2)
+        left, right = max(0, x - int(0.45 * h)), min(img.shape[1], x + bw + int(0.45 * h))
+        needle = np.flatnonzero(gold[rows, left:right].mean(axis=0) > 0.8) + left
+        if not 0 < needle.size <= max(3, 0.012 * h) or needle[-1] - needle[0] > 0.012 * h:
+            continue                                    # ต้องมีเข็มทองเส้นเดียว
+        x0, x1 = min(x, needle[0]), max(x + bw, needle[-1] + 1)
+        if (green | gold | dark)[rows, x0:x1].mean() < 0.85:      # พื้นรางต้องมืด
+            continue
+        columns = np.flatnonzero(green[rows, x:x + bw].mean(axis=0) > 0.7) + x
+        if 0 <= needle[0] - (x + bw) <= 3 or 0 <= x - needle[-1] <= 4:   # เข็มบังขอบแถบอยู่
+            columns = np.append(columns, needle)
+        # เข็มอยู่กลางแถบ แถบจะถูกผ่าเป็นสองชิ้น ต่อกลับเข้าด้วยกัน
+        for ox, oy, ow, oh, _a in stats[1:count].tolist():
+            gap = max(ox - (x + bw), x - (ox + ow))
+            if abs(oy - y) <= 3 and abs(oh - bh) <= 4 and 0 <= gap <= 0.014 * h:
+                columns = np.append(columns, (ox, ox + ow - 1))
+        if columns.size:
+            return (int(columns.min()), int(columns.max()), float(needle.mean())), button
+    return None, button
 
 
 def bag(img):
@@ -92,37 +106,63 @@ class AutoQ:
         return "q", "กด Q ป้องกัน"
 
 
+def _click(user32, x, y):
+    user32.SetCursorPos(round(x), round(y))
+    time.sleep(0.02)
+    for flags in (0x0002, 0x0004):
+        event = hh.INPUT(0, hh.INPUTUNION(mi=hh.MOUSEINPUT(0, 0, 0, flags, 0, 0)))
+        user32.SendInput(1, ctypes.byref(event), ctypes.sizeof(hh.INPUT))
+        time.sleep(0.04)
+
+
 class PanelFisher:
     def __init__(self):
         self.reset()
 
     def reset(self):
         self.fisher = fb.Fisher()
-        self.last_bar = self.next_cast = self.next_bag = 0.0
+        self.last_bar = self.next_cast = self.next_bag = self.pressed_at = 0.0
+        self.use_mouse, self.last, self.seen_bar = False, None, False
 
     def step(self, screen, user32, x, y, w, h):
         now, s, mid = time.monotonic(), h / 1080, x + w / 2
-        bar, button = panel(_grab(screen, mid, y, s, -430, 100, 470, 500))
+        left, top = round(mid - 0.7 * h), round(y + 0.08 * h)
+        shot = np.asarray(screen.grab({"left": left, "top": top,
+                                       "width": round(0.85 * h), "height": round(0.84 * h)}))
+        bar, button = panel(shot, h)
         if bar:
             self.last_bar = now
-            if self.fisher.update(bar, now):
+            start, end, needle = bar
+            ahead = needle                              # เผื่อเวลาที่จอและเกมช้ากว่าจริง
+            if self.last and 0 < now - self.last[0] < 0.15:
+                ahead += (needle - self.last[1]) / (now - self.last[0]) * 0.03
+            self.last = now, needle
+            if self.fisher.pressed and now - self.pressed_at > 0.45:    # กดแล้วเกมไม่รับ: ลองอีกวิธี
+                self.fisher.pressed = False
+                self.use_mouse = not self.use_mouse
+            if self.fisher.update((start, end, ahead), now):
+                self.pressed_at = now
+                if self.use_mouse and button:
+                    _click(user32, left + button[0], top + button[1])
+                    return "f6", "ตกปลา F6: คลิกปุ่มดึงเบ็ด"
                 hh.press(user32, 0x39)
-                return "f6", "ตกปลา F6: ดึงเบ็ด"
+                return "f6", "ตกปลา F6: กด Space ดึงเบ็ด"
+            if not self.seen_bar:
+                self.seen_bar = True
+                return "log", "ตกปลา F6: เจอแถบแล้ว รอจังหวะ"
             return None
         self.fisher.update(None, now)
+        if now - self.last_bar > 0.4:
+            self.seen_bar, self.last = False, None
         if now >= self.next_bag:
             self.next_bag = now + 3
             info = bag(_grab(screen, mid, y, s, 40, 80, 420, 820))
             if info and info[0] >= FULL and info[1]:
-                user32.SetCursorPos(round(mid + (40 + info[1][0]) * s), round(y + (80 + info[1][1]) * s))
-                time.sleep(0.2)
-                for flags in (0x0002, 0x0004):
-                    event = hh.INPUT(0, hh.INPUTUNION(mi=hh.MOUSEINPUT(0, 0, 0, flags, 0, 0)))
-                    user32.SendInput(1, ctypes.byref(event), ctypes.sizeof(hh.INPUT))
-                    time.sleep(0.05)
+                _click(user32, mid + (40 + info[1][0]) * s, y + (80 + info[1][1]) * s)
                 self.next_bag, self.next_cast = now + 15, now + 3
                 return "log", "กระเป๋าเต็ม: กดขายปลาทั้งหมด"
         if button and now - self.last_bar > 2.5 and now >= self.next_cast:
             hh.press(user32, 0x39)
             self.next_cast = now + 3
+            return "log", "ตกปลา F6: เริ่มเหวี่ยงเบ็ด"
         return None
