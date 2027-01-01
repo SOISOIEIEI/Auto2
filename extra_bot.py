@@ -1,6 +1,7 @@
 """ออโต้กด Q และตกปลาหน้า F6 พร้อมขายปลาอัตโนมัติ (SOISOI)"""
 import base64
 import ctypes
+import math
 import time
 
 import cv2
@@ -21,16 +22,46 @@ TITLE = _load("iVBORw0KGgoAAAANSUhEUgAAAFQAAAAUCAAAAAA2WEVxAAAEKElEQVQ4EYXBe0iVZ
 SELL = _load("iVBORw0KGgoAAAANSUhEUgAAAGwAAAAUCAAAAABNfIe9AAAFhElEQVRIDZ3Bf1DX9R0H8Ofz/f588RcZhS0hlGx87SvZ1lYdc11+heIrK4GQEJm3czpztTS/ftmd7W7IF912t6lfsQSBjLssMtQGc7db8f36g7Gfd9v6gjdZKQoxcIk/SvKb+P1+3q/59TvzuvOP6vGgE1+SOKZ/eA4Q4nOjE18O1YLCc5tPU/D50YkvjhAY3va9u4eGdxKE4LMouCE6AQjxhRCC5FxOFvv8WwQh+CwKbohOQGDZSKAoI1CGAGhdBrWNGmywIQqMJUUJwIqJMvqelSc7bG2fuGQcNpShkDpmFAXQBgKIY0zjKiuGBDoBQ5CCOAocY4qG0DFFMQRQg/U0FAUQQoFQhLCWPgAgsrMXWgBDAXEFRRtbG4GiaJs2ievoBJWN5ItTz8WM3H3skoMmZYo+YX1ijb8oamIEqIFfcFffrPcua2RMgjlpDHUUlg1AZNIlZ58BISBETeujyjqujDimnVAGzuP6zvNnCRBxzBLH0m9c2Bd+amazyz0xeqJpVB4qmnz2pQdymnufzGnuJWpQjZI5KdZo7y7H911W5A/7o4/M7fjO7WZw5ynfbc0lMyKdb42p582W2F0rLtefnbdgf6exlqc3nlIL5yRjtKMDABHH7MtqTua8fzSsya6brd/Nua9z18zV5m05VOJuDC92N4QV/PiZrBv7++jcew8dKH7/o/m3v/w3T+nY0F9cOSd/Wfh469l7v5oRaoFfV81YZTcMGE9RewjizQz857v5fX9UeVP2dSgAIgCzlLEeXNa5e1V2XY+SGav7X5z9bFcL1CJ3Y3ixuyGs4IdftA07wze6EZCSgn2h+aXHthjHmoytE5/p28qbnk+qHa7Gqyscdf1GeYragxRvxubYTyKbLuhZK4/XagCTfFNeZhaRWonaD57LrutRSK8crE323RL8d1+5uylc7m4MK/jhF7Gm3ZTmiVQTxrPwzWBB6aHdsL3Z2/9VPfFXI9byb9YfXT9+LF1Hfn2QnsL2IMU7bUvK6vcCRNq6/oAGMMV362t0Avmlv98va1x1R5R9h/e/W2XBY9bgxnJ3Y3e5uzGs4IdfleWOi4k5XUUgv+g3QU/p4VbY3pkvHSmb19KlS3MbumumjzQmrcD2AU9hexDwZtSmPPOnFiXpvuEAAcgtNw/QKWpx3hsH8aN76nsU0ioHa+987oNtsViFe0f34tz6HqM2wP/wkvf3HI/+HFWE5D/RFpxfdqAVxjtre+99T73TpFc5t7+7fkL9gK6Y+2qXp7i9A1yb8cLkp3saLTPVNxwgEpgFVVKw54Csdu3oUUirHHhh9rNH6o1e+mBTd/mjrx/G1MpPflqRuyMs3MAqQjzFbSFPWWgPjNfVEJ78Y70p7emRTVE/NsZkSe7uzkef/HMzHOtSN6u1ZzZF9VTfcIBIYJY4vr7y2CupP4huPSNIrxzakuHDa//8Vll026mcZad2fVj27c5Xihb8tSVptIZVhHiK20KeRaFWiNdVfwTL7u/6Wureg8of9Qsr8vYG8xddDB1+6InhX5i1ruDvkOIbDhAJzFLGsTBvgoz+9m3LRlrlUEAKCidY8tGbXSpWkZcEHN3xccpKlz697YdSRYinuC3kWRRqhXidTd18eInjQtthxWqsVyjP3dtR8NjR+8fJaPM7jszl6Qzv8Q0HiAQ6AZLTMRgVLSDiJPUrI+dtaGOrzHFDEdHGvuPmkTPE/wkA4ioKEgREHAHoTPbHADA9uT9mRNtIoBNx41UE1wmSPyZAQ2gKogpCWlFcIwCIqyhIEBBxxBUTGBEAtJNiAIRIoBOACCnEpwihgg1t01g2rhDGNHEjhCCOEFxjNGyFOAFxHZ0AhAILNq6hoQgJwGhBnIgS4kYIQRwh+BQhuIoQXPc/az1uf0bSUOgAAAAASUVORK5CYII=")
 
 
+def _arc(radius):
+    """แม่แบบครึ่งวงบน (ครึ่งล่างมักโดนตัวละครบัง)"""
+    size = radius * 2 + 9
+    kernel = np.zeros((size, size), np.float32)
+    cv2.ellipse(kernel, (size // 2, size // 2), (radius, radius), 0, 180, 360, 1.0, 3)
+    return kernel / kernel.sum()
+
+ARCS = {r: _arc(r) for r in (27, 30, 33, 36, 39, 42)}   # รัศมีวงใน ที่ภาพย่อครึ่งหนึ่ง
+
 def ring(img):
     """มีวงสัญลักษณ์ส้มรอบหัวไหม (img = x460-1460, y150-700)"""
-    mask = cv2.inRange(cv2.cvtColor(img[..., :3], cv2.COLOR_BGR2HSV), (10, 140, 210), (32, 255, 255))
-    count, _, stats, _ = cv2.connectedComponentsWithStats(cv2.dilate(mask, np.ones((9, 9), np.uint8)))
-    for x, y, w, h, _area in stats[1:count]:
-        if 125 <= w <= 230 and 65 <= h <= 190:
-            box = mask[y:y + h, x:x + w] > 0
-            if (0.02 <= box.mean() <= 0.105 and box[h // 3:2 * h // 3, w // 3:2 * w // 3].mean() < 0.08
-                    and box[:, :w // 4].any() and box[:, -(w // 4):].any()):
-                return True
+    hsv = cv2.cvtColor(img[..., :3], cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(hsv, (12, 90, 160), (36, 255, 255))
+    small = (cv2.resize(mask, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA) > 60).astype(np.uint8)
+    if cv2.countNonZero(small) < 100:
+        return False
+    thick = cv2.dilate(small, np.ones((3, 3), np.uint8)).astype(np.float32)
+    ys, xs = np.nonzero(small)
+    left, top = max(int(xs.min()) - 46, 0), max(int(ys.min()) - 46, 0)
+    right, bottom = int(xs.max()) + 47, int(ys.max()) + 47
+    thick = thick[top:bottom, left:right]
+    for r, kernel in ARCS.items():
+        score = cv2.filter2D(thick, -1, kernel, borderType=cv2.BORDER_CONSTANT)
+        for _ in range(3):
+            _, best, _, (px, py) = cv2.minMaxLoc(score)
+            cx, cy = px + left, py + top
+            if best < 0.6:
+                break
+            cv2.circle(score, (px, py), 12, 0, -1)
+            d = np.hypot(xs - cx, ys - cy)
+            on = (np.abs(d - r) <= 3) & (ys <= cy)
+            angle = np.arctan2(cy - ys[on], xs[on] - cx)                     # 0..pi
+            bins = len(np.unique(np.minimum((angle * 18 / math.pi).astype(int), 17))) / 18
+            inside = (d < r * 0.7).sum() / (math.pi * (r * 0.7) ** 2)
+            outside = ((d > r * 1.5) & (d < r * 1.8) & (ys <= cy)).sum() / (math.pi * r * r * (1.8**2 - 1.5**2) / 2)
+            if bins >= 0.85 and inside < 0.02 and outside < 0.02:
+                # ไฟกับราวสะพานออกโทนส้มแดงกว่าวงจริง
+                hue = hsv[::2, ::2, 0][ys[on], xs[on]]
+                if np.median(hue) >= 15:
+                    return True
     return False
 
 

@@ -2,12 +2,12 @@
 กด Q เมื่อมีวงเหลืองบนหัว และกด F4 สั่งยืนชิล (พัฒนาโดย SOISOI)"""
 import base64
 import ctypes
-import math
 import time
 
 import cv2
 import numpy as np
 
+import extra_bot as ex
 import herb_helper as hh
 
 CAST_EVERY = 0.8    # คลิกซ้ายทุกกี่วินาที
@@ -46,32 +46,6 @@ def goblin_alive(img):
     b, g, r = (img[..., i].astype(np.int16) for i in range(3))
     columns = ((r > 110) & (r - g > 60) & (r - b > 60)).mean(axis=0) > 0.7
     return bool(columns[:14].any() and columns.sum() >= 8)
-
-
-def find_warning(img):
-    """img = ภาพรอบตัวละคร (สเกล 1080p, 1000x550) มีวงเวทสีเหลืองบนหัวไหม"""
-    hsv = cv2.cvtColor(img[..., :3], cv2.COLOR_BGR2HSV)
-    mask = cv2.inRange(hsv, (12, 100, 150), (36, 255, 255))
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))
-    blob = cv2.dilate(cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel), kernel)
-    mask &= ~blob                                   # เหลือแต่เส้นบาง ตัดเปลวไฟก้อนใหญ่ออก
-    if cv2.countNonZero(mask) < 500:
-        return False
-    circles = cv2.HoughCircles(cv2.GaussianBlur(mask, (5, 5), 1), cv2.HOUGH_GRADIENT, 1.2, 100,
-                               param1=100, param2=12, minRadius=62, maxRadius=90)
-    if circles is None:
-        return False
-    ys, xs = np.nonzero(mask)
-    for cx, cy, r in circles[0][:6]:
-        d = np.hypot(xs - cx, ys - cy)
-        ring = np.abs(d - r) <= 6
-        angles = ((np.arctan2(ys[ring] - cy, xs[ring] - cx) + math.pi) * 36 / (2 * math.pi)).astype(int)
-        covered = len(np.unique(angles % 36)) / 36
-        inside = (d < r * 0.4).sum() / (math.pi * (r * 0.4) ** 2)
-        outside = ((d > r * 1.15) & (d < r * 1.45)).sum() / (math.pi * r * r * 0.78)
-        if covered >= 0.5 and inside < 0.06 and outside < 0.06:
-            return True
-    return False
 
 
 def _mouse(user32, flags, dx=0):
@@ -114,7 +88,7 @@ class GoblinBot:
             return shot if s == 1 else cv2.resize(shot, (width, height))
 
         # 1) วงเหลืองบนหัว: สวนก่อนอย่างอื่น
-        if now - self.guarded >= GUARD_GAP and find_warning(grab(mid - 500 * s, 200, 1000, 550)):
+        if now - self.guarded >= GUARD_GAP and ex.ring(grab(mid - 500 * s, 200, 1000, 550)):
             hh.press(user32, GUARD)
             self.guarded = now
             self.next_cast = max(self.next_cast, now + 0.4)
