@@ -15,38 +15,13 @@ MATCH = 0.65     # ความเหมือนขั้นต่ำของ�
 TEMPLATE = cv2.imdecode(np.frombuffer(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAH4AAAAgCAAAAADxzJPTAAABL0lEQVRIDcXBQXLjSAAEMeT/H10rNaUNXsa+mUAelUflUXlUHpVH5VF5VO7mkj+Su7nkj+Ru8qt5y9uQY3JMjnnLMW/N/0LuJr+YvCyMmLxMjskx+RhhLSws5G7ys8nX5G3C5Jgck8vkZvnI3eRny9fksjA5JsfkstwtH7mbS/5h8jW5TEyOyTE5JnfLR+7mkn+YfE0uE5NjcsxbTO6Wj9xNfjT5mlwmJsfkmFhM7paP3E1+NPmaXCYmx+RYLpO75SN3kx9NviaXickxOSbH5G75yN3kZ5Ov5bIwOSbH5DK5WT5yN/nZ5GvyNmFyTI7JZeRteVk+cjf5xZARIyMvE5YJy8SEISMvy0fuJr+alxxDjjkyR+bI27zkbeSSu8mfyqPyqDwqj8qj8qg8Ko/6D59mgSEsKInRAAAAAElFTkSuQmCC"), np.uint8), 0)
 
 
-# ขนาดปุ่มที่ลองหา (จอ 16:10, 4:3 หรือสเกล UI ต่างกัน ปุ่มจะไม่เท่าเดิม)
-SCALES = (1.0, 0.95, 1.05, 0.9, 1.1, 0.85, 1.15, 0.8, 1.2, 0.75, 1.25, 0.7, 1.33, 1.4)
-_search = {"hit": (1.0, 170), "turn": 0}
-
-
 def white_mask(img):
     return (img[..., :3].min(axis=2) > 170).astype(np.uint8) * 255
 
 
 def find_collect(img):
-    """img = ภาพกลางจอ (สเกล 1080p) มีปุ่ม F COLLECT ไหม
-    ลองครั้งละไม่กี่ขนาดแล้วหมุนเวียนไป จะได้ไม่ถ่วงบอทตัวอื่น"""
-    turn = _search["turn"]
-    _search["turn"] = (turn + 1) % len(SCALES)
-    level = (170, 210)[turn // (len(SCALES) // 2)]          # 210 สำหรับจอสว่าง
-    tries = dict.fromkeys((_search["hit"],
-                           (SCALES[turn * 2 % len(SCALES)], level),
-                           (SCALES[(turn * 2 + 1) % len(SCALES)], level)))
-    low = cv2.min(cv2.min(img[..., 0], img[..., 1]), img[..., 2])     # คำนวณครั้งเดียว ใช้ทุกขนาด
-    for scale, floor in tries:
-        template = TEMPLATE if scale == 1 else cv2.resize(TEMPLATE, None, fx=scale, fy=scale)
-        mask = cv2.threshold(low, floor, 255, cv2.THRESH_BINARY)[1]
-        small = [cv2.resize(a, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA) for a in (mask, template)]
-        _, rough, _, (x, y) = cv2.minMaxLoc(cv2.matchTemplate(*small, cv2.TM_CCOEFF_NORMED))
-        if rough < 0.45:                                    # ค้นหยาบที่ครึ่งขนาดก่อน จะได้เร็ว
-            continue
-        th, tw = template.shape
-        near = mask[max(0, 2 * y - 4):2 * y + th + 4, max(0, 2 * x - 4):2 * x + tw + 4]
-        if cv2.matchTemplate(near, template, cv2.TM_CCOEFF_NORMED).max() >= MATCH:
-            _search["hit"] = (scale, floor)
-            return True
-    return False
+    """img = ภาพกลางจอ (สเกล 1080p) มีปุ่ม F COLLECT ไหม"""
+    return cv2.matchTemplate(white_mask(img), TEMPLATE, cv2.TM_CCOEFF_NORMED).max() >= MATCH
 
 
 def find_bar(img, s):
