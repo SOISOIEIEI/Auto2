@@ -10,7 +10,8 @@ import numpy as np
 import fish_bot as fb
 import herb_helper as hh
 
-COOLDOWN = 0.8      # พักหลังกด Q
+COOLDOWN = 0.3      # เว้นกี่วินาทีระหว่างกด Q
+SPAM = True         # True = เปิดแล้วกด Q รัวตลอด, False = กดเฉพาะตอนเจอวงส้ม
 FULL = 0.97         # ขายเมื่อแถบกระเป๋าเต็มถึงสัดส่วนนี้
 
 
@@ -130,7 +131,9 @@ class AutoQ:
 
     def step(self, screen, user32, x, y, w, h):
         now, s = time.monotonic(), h / 1080
-        if now < self.ready or not ring(_grab(screen, x + w / 2, y, s, -500, 150, 1000, 550)):
+        if now < self.ready:
+            return None
+        if not SPAM and not ring(_grab(screen, x + w / 2, y, s, -500, 150, 1000, 550)):
             return None
         hh.press(user32, 0x10)
         self.ready = now + COOLDOWN
