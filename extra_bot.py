@@ -10,7 +10,7 @@ import numpy as np
 import fish_bot as fb
 import herb_helper as hh
 
-COOLDOWN = 0.8      # พักหลังกด Q
+COOLDOWN = 0.1      # เว้นระหว่างกดขณะสัญลักษณ์ยังอยู่
 FULL = 0.97         # ขายเมื่อแถบกระเป๋าเต็มถึงสัดส่วนนี้
 
 
