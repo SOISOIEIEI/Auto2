@@ -10,8 +10,7 @@ import numpy as np
 import fish_bot as fb
 import herb_helper as hh
 
-COOLDOWN = 0.3      # เว้นกี่วินาทีระหว่างกด Q
-SPAM = True         # True = เปิดแล้วกด Q รัวตลอด, False = กดเฉพาะตอนเจอวงส้ม
+COOLDOWN = 0.8      # พักหลังกด Q
 FULL = 0.97         # ขายเมื่อแถบกระเป๋าเต็มถึงสัดส่วนนี้
 
 
@@ -30,39 +29,50 @@ def _arc(radius):
     cv2.ellipse(kernel, (size // 2, size // 2), (radius, radius), 0, 180, 360, 1.0, 3)
     return kernel / kernel.sum()
 
-ARCS = {r: _arc(r) for r in (27, 30, 33, 36, 39, 42)}   # รัศมีวงใน ที่ภาพย่อครึ่งหนึ่ง
+ARCS = {r: _arc(r) for r in range(27, 52, 3)}   # รัศมีที่ภาพย่อครึ่งหนึ่ง
+
+
+def _cover(xs, ys, cx, cy, r):
+    """สัดส่วนครึ่งวงบนรัศมี r ที่มีเส้นอยู่ และระยะของทุกจุดจากจุดศูนย์กลาง"""
+    d = np.hypot(xs - cx, ys - cy)
+    on = (np.abs(d - r) <= 2.5) & (ys <= cy)
+    angle = np.arctan2(cy - ys[on], xs[on] - cx)
+    return len(np.unique(np.minimum((angle * 18 / math.pi).astype(int), 17))) / 18, d
+
 
 def ring(img):
-    """มีวงสัญลักษณ์ส้มรอบหัวไหม (img = x460-1460, y150-700)"""
-    hsv = cv2.cvtColor(img[..., :3], cv2.COLOR_BGR2HSV)
-    mask = cv2.inRange(hsv, (12, 90, 160), (36, 255, 255))
+    """มีสัญลักษณ์วงซ้อนสองชั้นสีส้มรอบหัวไหม (img = x460-1460, y150-700)"""
+    bgr = img[..., :3].astype(np.int16)
+    warm = np.clip(bgr[..., 2] - bgr[..., 0] + 128, 0, 255).astype(np.uint8)
+    # เอาเฉพาะเส้นบางที่อุ่นกว่าพื้นรอบ ๆ (เส้นจางบนฉากมืดก็ยังเจอ)
+    line = cv2.morphologyEx(warm, cv2.MORPH_TOPHAT, np.ones((11, 11), np.uint8))
+    mask = ((line > 10) & (warm > 80)).astype(np.uint8) * 255
     small = (cv2.resize(mask, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA) > 60).astype(np.uint8)
     if cv2.countNonZero(small) < 100:
         return False
-    thick = cv2.dilate(small, np.ones((3, 3), np.uint8)).astype(np.float32)
     ys, xs = np.nonzero(small)
-    left, top = max(int(xs.min()) - 46, 0), max(int(ys.min()) - 46, 0)
-    right, bottom = int(xs.max()) + 47, int(ys.max()) + 47
-    thick = thick[top:bottom, left:right]
+    thick = cv2.dilate(small, np.ones((3, 3), np.uint8)).astype(np.float32)
     for r, kernel in ARCS.items():
         score = cv2.filter2D(thick, -1, kernel, borderType=cv2.BORDER_CONSTANT)
         for _ in range(3):
-            _, best, _, (px, py) = cv2.minMaxLoc(score)
-            cx, cy = px + left, py + top
+            _, best, _, (cx, cy) = cv2.minMaxLoc(score)
             if best < 0.6:
                 break
-            cv2.circle(score, (px, py), 12, 0, -1)
+            cv2.circle(score, (cx, cy), 12, 0, -1)
+            if _cover(xs, ys, cx, cy, r)[0] < 0.8:
+                continue
+            # ต้องมีอีกชั้นที่ใช้จุดศูนย์กลางเดียวกัน
+            second, q = max((_cover(xs, ys, cx, cy, q)[0], q)
+                            for low, high in ((1.25, 1.5), (0.66, 0.8))
+                            for q in range(int(r * low), int(r * high) + 1))
+            big, little = max(r, q), min(r, q)
+            if second < 0.55 or big > 55:
+                continue
             d = np.hypot(xs - cx, ys - cy)
-            on = (np.abs(d - r) <= 3) & (ys <= cy)
-            angle = np.arctan2(cy - ys[on], xs[on] - cx)                     # 0..pi
-            bins = len(np.unique(np.minimum((angle * 18 / math.pi).astype(int), 17))) / 18
-            inside = (d < r * 0.7).sum() / (math.pi * (r * 0.7) ** 2)
-            outside = ((d > r * 1.5) & (d < r * 1.8) & (ys <= cy)).sum() / (math.pi * r * r * (1.8**2 - 1.5**2) / 2)
-            if bins >= 0.85 and inside < 0.02 and outside < 0.02:
-                # ไฟกับราวสะพานออกโทนส้มแดงกว่าวงจริง
-                hue = hsv[::2, ::2, 0][ys[on], xs[on]]
-                if np.median(hue) >= 15:
-                    return True
+            outside = ((d > big * 1.2) & (d < big * 1.5) & (ys <= cy)).sum() / (math.pi * big * big * (1.5**2 - 1.2**2) / 2)
+            core = (d < little * 0.6).sum() / (math.pi * (little * 0.6) ** 2)
+            if outside < 0.04 and core < 0.05:
+                return True
     return False
 
 
@@ -131,9 +141,7 @@ class AutoQ:
 
     def step(self, screen, user32, x, y, w, h):
         now, s = time.monotonic(), h / 1080
-        if now < self.ready:
-            return None
-        if not SPAM and not ring(_grab(screen, x + w / 2, y, s, -500, 150, 1000, 550)):
+        if now < self.ready or not ring(_grab(screen, x + w / 2, y, s, -500, 150, 1000, 550)):
             return None
         hh.press(user32, 0x10)
         self.ready = now + COOLDOWN

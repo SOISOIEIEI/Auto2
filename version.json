@@ -1,7 +1,7 @@
 {
-  "version": "1.7.1",
+  "version": "1.7.2",
   "files": {
-    "soisoi_app.py": "c828cc38cb49b5a417fd2a477d7068fbda1597eb942e1119153671475161503a",
+    "soisoi_app.py": "0ee371238b0cc79f849e5bb2881ab4d698be533cea17b22f50a2b77451336512",
     "soisoi_cloud.py": "7cb186d08d6801b4c5b8a2ee34e6c59485147952e789da7870421bace7e463ac",
     "fish_bot.py": "48dafba6a514b1cdcf1280d1db6b718c12cddcadd65dd931518d54572503ca54",
     "herb_helper.py": "aea7554092fd3126091127828796b321edc97e7c3b32b14387d6ebe90ee3fdee",
@@ -9,13 +9,13 @@
     "mandrake_bot.py": "ceb351e349ccd7075d8c676349078564aaafcebfc3cf1b33a976646d9191cb89",
     "mushroom_bot.py": "76e9d495e21f2bf6ca7134b33422b8503e99f9aa27db91c5d0f05e2da7af3329",
     "knot_bot.py": "c12c051ec8e3e92af8a397bb2f1ccfe13ecad9804901bf654e1a4bf50f9ad5e2",
-    "extra_bot.py": "a681058d5a1726c0c6dcaf5387bff34306603339b76e80317216a82aac008f6a"
+    "extra_bot.py": "79e0c26cfd7ceac6c825414c83b005eecde4fc42c6f238f3792c69fee5026ac5"
   },
   "changelog": [
     {
-      "version": "1.7.1",
+      "version": "1.7.2",
       "items": [
-        "ออโต้กด Q: กดรัวตลอดขณะเปิด ไม่ต้องรอวงส้ม"
+        "ออโต้กด Q: จับสัญลักษณ์วงส้มสองชั้นบนหัวได้ กดเฉพาะตอนขึ้น"
       ]
     },
     {
